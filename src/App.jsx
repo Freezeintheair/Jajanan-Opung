@@ -714,7 +714,12 @@ function OrderTrackModal({ orders, onClose }) {
               <span className="wj-badge" style={{ background: STATUS_META[orderStatus(result)].bg, color: STATUS_META[orderStatus(result)].fg }}>{STATUS_META[orderStatus(result)].label}</span>
             </div>
             <p className="text-xs mb-1.5" style={{ color: "var(--ink-soft)" }}>{result.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}</p>
-            <p className="wj-mono text-sm font-bold" style={{ color: "var(--chili)" }}>{formatRupiah(result.total)}</p>
+            <div className="flex items-center gap-2 mb-1">
+              <p className="wj-mono text-sm font-bold" style={{ color: "var(--chili)" }}>{formatRupiah(result.total)}</p>
+              <span className="wj-badge" style={result.paid ? { background: "#E4F0DE", color: "var(--pandan-dark)" } : { background: "var(--line)", color: "var(--ink-soft)" }}>
+                {result.paid ? "✓ Sudah dikonfirmasi bayar" : "Bayar saat ambil"}
+              </span>
+            </div>
             <p className="text-[11px] mt-2" style={{ color: "var(--ink-soft)" }}>
               {orderStatus(result) === "baru" && "Pesananmu sudah masuk, menunggu diproses penjual."}
               {orderStatus(result) === "diproses" && "Sedang disiapkan — sebentar lagi siap!"}
@@ -781,6 +786,7 @@ function BuyerView({ config, addOrder, orderCount, onSellerAccess, orders }) {
       buyerName: buyerName.trim(),
       time: new Date().toISOString(),
       status: "baru",
+      paid: false,
     };
     addOrder(order); // App akan mengurangi stok (menaikkan `sold`) berdasarkan item pesanan
     setSuccessOrder(order);
@@ -1394,7 +1400,7 @@ function ordersToCsv(orders) {
   return [header.join(","), ...rows].join("\n");
 }
 
-function OwnerSummary({ settings, updateSettings, orders, menu, updateOrderStatus }) {
+function OwnerSummary({ settings, updateSettings, orders, menu, updateOrderStatus, updatePaid }) {
   const [draft, setDraft] = useState(settings);
   useEffect(() => setDraft(settings), [settings]);
   const isDirty = JSON.stringify(draft) !== JSON.stringify(settings);
@@ -1563,6 +1569,14 @@ function OwnerSummary({ settings, updateSettings, orders, menu, updateOrderStatu
                   <span className="wj-badge" style={{ background: meta.bg, color: meta.fg }}>{meta.label}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => updatePaid(o.id, !o.paid)}
+                    aria-label={`Tandai pesanan ${o.id} sebagai ${o.paid ? "belum dibayar" : "sudah dibayar"}`}
+                    className="wj-badge"
+                    style={o.paid ? { background: "#E4F0DE", color: "var(--pandan-dark)", border: "1.5px solid transparent", cursor: "pointer" } : { background: "#fff", color: "var(--ink-soft)", border: "1.5px solid var(--line)", cursor: "pointer" }}
+                  >
+                    {o.paid ? "✓ Sudah Bayar" : "Tandai Bayar"}
+                  </button>
                   {st !== "baru" && (
                     <button
                       onClick={() => updateOrderStatus(o.id, ORDER_STATUSES[ORDER_STATUSES.indexOf(st) - 1])}
@@ -1651,7 +1665,7 @@ function OwnerSummary({ settings, updateSettings, orders, menu, updateOrderStatu
   );
 }
 
-function SellerView({ config, updateConfig, orders, updateOrderStatus, onLock, onResetSold }) {
+function SellerView({ config, updateConfig, orders, updateOrderStatus, updatePaid, onLock, onResetSold }) {
   const [tab, setTab] = useState("menu");
   const today = new Date().toDateString();
   const needsActionCount = orders.filter((o) => new Date(o.time).toDateString() === today && orderStatus(o) !== "selesai").length;
@@ -1690,7 +1704,7 @@ function SellerView({ config, updateConfig, orders, updateOrderStatus, onLock, o
       <div className="px-5 pt-2">
         {tab === "menu" && <MenuManager menu={config.menu} updateMenu={(menu) => updateConfig({ ...config, menu })} onResetSold={onResetSold} />}
         {tab === "hours" && <HoursSettings hours={config.hours} updateHours={(hours) => updateConfig({ ...config, hours })} />}
-        {tab === "summary" && <OwnerSummary settings={config.settings} updateSettings={(settings) => updateConfig({ ...config, settings })} orders={orders} menu={config.menu} updateOrderStatus={updateOrderStatus} />}
+        {tab === "summary" && <OwnerSummary settings={config.settings} updateSettings={(settings) => updateConfig({ ...config, settings })} orders={orders} menu={config.menu} updateOrderStatus={updateOrderStatus} updatePaid={updatePaid} />}
         {tab === "label" && <LabelPrintView orders={orders} calibration={config.settings.labelCalibration || DEFAULT_SETTINGS.labelCalibration} updateCalibration={(labelCalibration) => updateConfig({ ...config, settings: { ...config.settings, labelCalibration } })} />}
       </div>
     </div>
@@ -1747,6 +1761,12 @@ export default function App() {
     const ok = await saveOrders(next);
     if (!ok) setToast({ message: "Status pesanan gagal tersimpan. Coba lagi.", type: "error" });
   };
+  const updatePaid = async (orderId, paid) => {
+    const next = orders.map((o) => (o.id === orderId ? { ...o, paid } : o));
+    setOrders(next);
+    const ok = await saveOrders(next);
+    if (!ok) setToast({ message: "Status bayar gagal tersimpan. Coba lagi.", type: "error" });
+  };
   const resetPin = async (pin) => {
     const next = { ...config, settings: { ...config.settings, sellerPin: pin } };
     setConfig(next);
@@ -1797,6 +1817,7 @@ export default function App() {
             updateConfig={updateConfig}
             orders={orders}
             updateOrderStatus={updateOrderStatus}
+            updatePaid={updatePaid}
             onLock={() => { setSellerUnlocked(false); setRole("buyer"); }}
             onResetSold={resetSold}
           />
