@@ -1532,7 +1532,7 @@ function OwnerSummary({ settings, updateSettings, orders, menu, updateOrderStatu
           </button>
         )}
       </div>
-      <div className="flex gap-1.5 mb-3 overflow-x-auto wj-scrollbar-hide">
+      <div className="flex flex-wrap gap-1.5 mb-3">
         {[
           { key: "aktif", label: "Perlu Diproses" },
           { key: "semua", label: "Semua" },
@@ -1543,7 +1543,7 @@ function OwnerSummary({ settings, updateSettings, orders, menu, updateOrderStatu
           <button
             key={f.key}
             onClick={() => setStatusFilter(f.key)}
-            className="wj-tab shrink-0"
+            className="wj-tab"
             style={statusFilter === f.key ? { background: "var(--charcoal)", color: "var(--paper)" } : { background: "#fff", border: "1.5px solid var(--line)", color: "var(--ink-soft)" }}
           >
             {f.label}
